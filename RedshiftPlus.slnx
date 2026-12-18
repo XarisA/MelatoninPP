@@ -1,0 +1,9 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/RedshiftPlus.Cli/RedshiftPlus.Cli.csproj" />
+    <Project Path="src/RedshiftPlus.Core/RedshiftPlus.Core.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/RedshiftPlus.Tests/RedshiftPlus.Tests.csproj" />
+  </Folder>
+</Solution>
