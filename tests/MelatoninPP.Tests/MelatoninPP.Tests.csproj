@@ -21,7 +21,7 @@
   </ItemGroup>
 
   <ItemGroup>
-    <ProjectReference Include="..\..\src\RedshiftPlus.Core\RedshiftPlus.Core.csproj" />
+    <ProjectReference Include="..\..\src\MelatoninPP.Core\MelatoninPP.Core.csproj" />
   </ItemGroup>
 
 </Project>

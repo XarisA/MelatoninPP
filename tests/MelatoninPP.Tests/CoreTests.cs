@@ -1,7 +1,7 @@
-namespace RedshiftPlus.Tests;
+namespace MelatoninPP.Tests;
 
-using RedshiftPlus.Core.Color;
-using RedshiftPlus.Core.Gamma;
+using MelatoninPP.Core.Color;
+using MelatoninPP.Core.Gamma;
 using Xunit;
 
 public class ColorTemperatureTests

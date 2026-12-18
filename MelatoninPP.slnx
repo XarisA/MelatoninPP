@@ -1,0 +1,10 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/MelatoninPP.Cli/MelatoninPP.Cli.csproj" />
+    <Project Path="src/MelatoninPP.Core/MelatoninPP.Core.csproj" />
+    <Project Path="src/MelatoninPP.Tray/MelatoninPP.Tray.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/MelatoninPP.Tests/MelatoninPP.Tests.csproj" />
+  </Folder>
+</Solution>
