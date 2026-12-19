@@ -1,0 +1,23 @@
+<Project>
+
+  <!--
+    Shared assembly metadata for every project in the solution.
+  -->
+  <PropertyGroup>
+    <Product>Melatonin++</Product>
+    <AssemblyTitle>Melatonin++</AssemblyTitle>
+    <Description>Windows color temperature (blue-light) filter</Description>
+
+    <Authors>Harris Arvanitis</Authors>
+    <Company>Harris Arvanitis</Company>
+    <Copyright>Copyright © 2026 Harris Arvanitis</Copyright>
+
+    <Version>1.0.0</Version>
+    <AssemblyVersion>1.0.0.0</AssemblyVersion>
+    <FileVersion>1.0.0.0</FileVersion>
+    <IncludeSourceRevisionInInformationalVersion>false</IncludeSourceRevisionInInformationalVersion>
+
+    <IsPackable>false</IsPackable>
+  </PropertyGroup>
+
+</Project>
