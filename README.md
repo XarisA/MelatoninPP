@@ -2,7 +2,7 @@
 
 A modern, open-source, Windows alternative for redshift.
 Handle the color-temperature / blue-light filter.
-Spiritual successor to the archived `jonls/redshift`, built from scratch in C#.
+Built from scratch in C#.
 
 It warms the screen at night (by lowering the perceived color temperature) and
 returns it to normal during the day, either on a sun-elevation schedule or on fixed local times. 
@@ -166,6 +166,109 @@ even after a crash or a hard kill:
 ```
 melpp reset
 ```
+
+## Algorithms and public-domain sources
+
+Melatonin++ is a clean-room implementation - no source code was copied from
+redshift or any other project. The mathematical building blocks come from
+public-domain sources, restated here for reference (the equations are not
+copyrightable; the code that implements them is our own).
+
+### Color temperature to RGB (Planckian-locus approximation)
+
+A Kelvin temperature is turned into normalized RGB channel multipliers using
+the widely published approximation popularized by **Tanner Helland**
+(originally for blackbody color temperatures, 1000-40000 K - public domain),
+which follows the Planckian locus:
+
+    t = kelvin / 100
+
+    R = 255                                           (t <= 66)
+        329.698727446 * (t - 60)^-0.1332047592        (t > 66)
+
+    G = 99.4708025861 * ln(t) - 161.1195681661        (t <= 66)
+        288.1221695283 * (t - 60)^-0.0755148492       (t > 66)
+
+    B = 255                                           (t >= 66)
+        0                                             (t <= 19)
+        138.5177312231 * ln(t - 10) - 305.0447927307  (otherwise)
+
+(R, G, B are clamped to 0β€“255 and divided by the maximum, so the strongest
+channel is 1.0.) The filter's multipliers are then taken **relative to a
+reference temperature** (`referenceTemperature`, default 6500 K) - channel-wise
+division so the reference is exactly identity, re-normalized so the strongest
+channel stays 1.0 (the warm channel never dims; only the cooler channels
+attenuate).
+
+### Solar position (NOAA)
+
+Sun elevation is computed from the **NOAA Solar Calculator** equations
+(public-domain astronomy; published by the NOAA Global Monitoring Division),
+for a UTC instant and a geographic location. Key steps:
+
+    Julian centuries since J2000:   t = (JD - 2451545.0) / 36525.0
+
+    Geometric mean longitude (deg):  L0 = 280.46646 + t*(36000.76983 + 0.0003032*t)
+    Mean anomaly (deg):              M  = 357.52911 + t*(35999.05029 - 0.0001537*t)
+    Eccentricity of Earth's orbit:   e  = 0.016708634 - t*(0.000042037 + 0.0000001267*t)
+
+    Equation of the center (deg):
+      C = sin M * (1.914602 - t*(0.004817 + 0.000014*t))
+        + sin 2M * (0.019993 - 0.000101*t)
+        + sin 3M * 0.000289
+
+    True longitude:      Ltrue = L0 + C
+    Apparent longitude:  Lapp  = Ltrue - 0.00569 - 0.00478*sin(Omega),  Omega = 125.04 - 1934.136*t
+    Mean obliquity (deg): e0 = 23 + (26 + (21.448 - t*(46.815 + t*(0.00059 - t*0.001813)))/60)/60
+    Obliquity (deg):     e = e0 + 0.00256*cos(Omega)
+    Declination (rad):   d = asin(sin e * sin Lapp)
+
+    Equation of time (min):
+      EoT = 4 * deg( y*sin 2L0 - 2e*sin M + 4e*y*sin M*cos 2L0
+                     - 0.5*y^2*sin 4L0 - 1.25*e^2*sin 2M )
+      with y = tan(e/2)
+
+    True solar time:  TST = UTC minutes of day + EoT + 4*longitude
+    Hour angle (deg): H = TST/4 - 180
+    Zenith:           cos Z = sin(lat)*sin(d) + cos(lat)*cos(d)*cos(H)
+    Elevation:        elev = 90 - Z
+
+The elevation drives the schedule with two thresholds: at or above **+5 deg** the
+filter uses the full day temperature, at or below **-5 deg** the full night
+temperature, and in between it blends linearly.
+
+### Other public-domain material
+
+- **Smoothstep easing** (`t^2 * (3 - 2t)`) for transition ramps - textbook
+  interpolation, public domain.
+- **Gamma ramp structure** (3 x 256 entries of 16-bit words, applied through
+  the Win32 `GetDeviceGammaRamp` / `SetDeviceGammaRamp` APIs) - documented
+  Windows platform behaviour, not third-party code.
+- **Redshift's elevation-band convention** (the +/-5 deg day/night thresholds) is
+  documented behaviour of `jonls/redshift` and is re-implemented here from its
+  description, not its source.
+
+
+
+
+## References
+
+- Tanner Helland - *How to Convert Temperature (K) to RGB: Algorithm and Sample Code*:
+  https://tannerhelland.com/2012/09/18/convert-temperature-rgb-algorithm-code.html
+- NOAA GML - *General Solar Position Calculations* (equations, PDF):
+  https://gml.noaa.gov/grad/solcalc/solareqns.PDF
+- NOAA GML - *Solar Calculation Details*:
+  https://gml.noaa.gov/grad/solcalc/calcdetails.html
+- Microsoft - `SetDeviceGammaRamp` (wingdi.h):
+  https://learn.microsoft.com/en-us/windows/win32/api/wingdi/nf-wingdi-setdevicegammaramp
+- Jean Meeus - *Astronomical Algorithms* (the basis of the NOAA equations)
+- jonls/redshift (original project, behavioural reference only):
+  https://github.com/jonls/redshift
+- Smoothstep (easing):
+  https://en.wikipedia.org/wiki/Smoothstep
+- Apache License 2.0:
+  https://www.apache.org/licenses/LICENSE-2.0
+
 
 ## Author
 
