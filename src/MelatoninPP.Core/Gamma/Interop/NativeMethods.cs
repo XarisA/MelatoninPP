@@ -3,7 +3,8 @@ namespace MelatoninPP.Core.Gamma.Interop;
 using System.Runtime.InteropServices;
 using MelatoninPP.Core.Gamma;
 
-/// <summary>Minimal, blittable LPGAMMARAMP for SetDeviceGammaRamp P/Invoke.</summary>
+/// <summary>Managed mirror of Win32's GAMMARAMP: 3×256 ushorts laid out
+/// inline, for the SetDeviceGammaRamp / GetDeviceGammaRamp P/Invokes.</summary>
 [StructLayout(LayoutKind.Sequential)]
 internal struct NativeGammaRamp
 {

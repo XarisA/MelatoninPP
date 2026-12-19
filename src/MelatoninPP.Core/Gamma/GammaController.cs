@@ -4,20 +4,18 @@ using System.Text.Json;
 using MelatoninPP.Core.Color;
 using MelatoninPP.Core.Gamma.Interop;
 
-/// <summary>Information about one attached physical display.</summary>
+/// <summary>One physical monitor, as we see it.</summary>
 public sealed record DisplayInfo(
     string Name,
     IntPtr MonitorHandle,
     bool IsPrimary);
 
 /// <summary>
-/// High-level gamma controller over all attached monitors: applies
-/// adjustments, captures baselines, persists restore state, and can reset.
+/// Gamma controller for all attached monitors: applies adjustments, grabs the
+/// factory baseline, keeps a little state file so a crash can still be undone, and resets.
 ///
-/// Safety model: the first <see cref="Apply"/> on a given display captures
-/// the factory ramp (memory + state file). Reset uses the in-memory
-/// baseline, falling back to the stored file (crash recovery), and finally
-/// to a synthetic linear ramp.
+/// The safety model, in short: the first Apply on a display snapshots its ramp (in memory + on disk).
+/// Reset uses that snapshot, falls back to the file and if all else fails goes back to a plain linear ramp.
 /// </summary>
 public sealed class GammaController : IGammaController
 {
@@ -35,6 +33,7 @@ public sealed class GammaController : IGammaController
 
     public GammaController(string? stateFilePath = null)
     {
+        // Default state file: %LOCALAPPDATA%\melatoninpp\gamma-state.json
         _stateFilePath = stateFilePath
             ?? Path.Combine(
                 Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
@@ -42,6 +41,7 @@ public sealed class GammaController : IGammaController
         RefreshDisplays();
     }
 
+    // Snapshot, so callers can't poke at our list.
     public IReadOnlyList<DisplayInfo> Displays => _displays.Select(d => d.Info).ToList();
 
     /// <summary>Re-enumerates monitors. Call on display topology changes
@@ -58,8 +58,8 @@ public sealed class GammaController : IGammaController
         int current = 0;
         NativeMethods.EnumMonitors(monitor =>
         {
-            // GetMonitorInfoW gives the GDI device name and primary flag;
-            // CreateDCW("\\.\DISPLAYn") opens a per-monitor DC for gamma.
+            // GetMonitorInfoW gives us the GDI device name and the primary flag.
+            // CreateDCW("\\.\DISPLAYn") then opens a per-monitor DC for gamma calls.
             var (deviceName, isPrimary) = NativeMethods.GetMonitorName(monitor);
             if (string.IsNullOrEmpty(deviceName))
             {
@@ -80,10 +80,7 @@ public sealed class GammaController : IGammaController
         _displays.AddRange(collected);
     }
 
-    /// <summary>
-    /// Applies a color adjustment instantly (and persists state).
-    /// Captures the baseline first if not done yet.
-    /// </summary>
+    /// <summary>Applies an adjustment and writes the state file. Captures the baseline on first use.</summary>
     public void Apply(ColorAdjustment adjustment, IntPtr? monitor = null)
     {
         ObjectDisposedException.ThrowIf(_disposed, this);
@@ -96,10 +93,8 @@ public sealed class GammaController : IGammaController
         SaveState();
     }
 
-    /// <summary>
-    /// Applies a raw ramp without persisting state — used by the transition
-    /// engine during animation ticks. Still captures the baseline on first use.
-    /// </summary>
+    /// <summary>Same as Apply, but for a raw ramp and with no disk write.
+    /// The transition engine calls this on every animation tick. Still captures the baseline on first use.</summary>
     public void ApplyRamp(GammaRamp ramp, IntPtr? monitor = null)
     {
         ObjectDisposedException.ThrowIf(_disposed, this);
@@ -110,12 +105,11 @@ public sealed class GammaController : IGammaController
         }
     }
 
-    /// <summary>Explicitly persists baselines to the state file; called by the
-    /// transition engine after a completed (or superseded) transition.</summary>
+    /// <summary>Flush baselines to disk. The engine calls this once a transition
+    /// lands (or gets superseded), instead of on every frame.</summary>
     public void PersistState() => SaveState();
 
-    /// <summary>The ramp currently set on a display, from our tracked state.
-    /// Falls back to reading the hardware when untracked.</summary>
+    /// <summary>What we last set on this display. If we never touched it, ask the hardware instead.</summary>
     public GammaRamp? GetCurrentRamp(DisplayInfo display)
     {
         var d = _displays.FirstOrDefault(x => x.Info == display);
@@ -124,10 +118,8 @@ public sealed class GammaController : IGammaController
         return NativeMethods.TryGetGamma(d.Hdc);
     }
 
-    /// <summary>
-    /// Restores the captured baseline (or stored/file/linear fallback).
-    /// Safe to call repeatedly, including after crashes in later sessions.
-    /// </summary>
+    /// <summary>Puts the original ramps back. Tries our snapshot first, then the state file, then a plain linear ramp.
+    /// Safe to call twice, and safe to call even if we never applied anything this session.</summary>
     public void Reset(IntPtr? monitor = null)
     {
         ObjectDisposedException.ThrowIf(_disposed, this);
@@ -145,10 +137,11 @@ public sealed class GammaController : IGammaController
             d.Applied = null;
         }
 
-        // Baselines restored; stored state no longer needed.
+        // Everything is back to baseline, so the state file has done its job.
         TryDeleteStateFile();
     }
 
+    // The only place that actually talks to SetDeviceGammaRamp.
     private void ApplyRampInternal(DisplayState d, GammaRamp ramp, bool captureBaseline)
     {
         if (d.Hdc == IntPtr.Zero) return;
@@ -170,19 +163,18 @@ public sealed class GammaController : IGammaController
         }
     }
 
+    // Only capture once, the first time we touch a display.
     private void CaptureBaseline(DisplayState d)
     {
         if (d.Baseline is not null) return;
 
-        // Heuristic: read the current ramp; if it looks untouched (linear),
-        // use a synthetic linear ramp as the baseline to avoid persisting
-        // whatever another tool might have left behind.
         var current = NativeMethods.TryGetGamma(d.Hdc);
         d.Baseline = current is not null && !current.IsLinear
             ? current
             : GammaRamp.Linear();
     }
 
+    // null => all displays, otherwise just the one with that monitor handle.
     private IEnumerable<DisplayState> Target(IntPtr? monitor) =>
         monitor is null ? _displays : _displays.Where(d => d.Info.MonitorHandle == monitor.Value);
 
@@ -206,7 +198,7 @@ public sealed class GammaController : IGammaController
         }
         catch
         {
-            // Persistence is best-effort; in-memory baseline still valid.
+            // Persistence is best-effort.. the in-memory baseline is still valid.
         }
     }
 
@@ -222,6 +214,7 @@ public sealed class GammaController : IGammaController
         }
         catch
         {
+            // Missing or corrupt state file just means no fallback.
             return null;
         }
     }
@@ -238,7 +231,8 @@ public sealed class GammaController : IGammaController
     public void Dispose()
     {
         if (_disposed) return;
-        foreach (var d in _displays.Where(d => d.Hdc != IntPtr.Zero))
+        // Just close the DCs we're holding.
+        // The ramps stay to be handled by Reset.
         foreach (var d in _displays.Where(d => d.Hdc != IntPtr.Zero))
             NativeMethods.CloseDc(d.Hdc);
         _displays.Clear();
