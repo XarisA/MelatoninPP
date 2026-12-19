@@ -238,7 +238,7 @@ public sealed class GammaController : IGammaController
     public void Dispose()
     {
         if (_disposed) return;
-        try { Reset(); } catch { /* never crash during teardown */ }
+        foreach (var d in _displays.Where(d => d.Hdc != IntPtr.Zero))
         foreach (var d in _displays.Where(d => d.Hdc != IntPtr.Zero))
             NativeMethods.CloseDc(d.Hdc);
         _displays.Clear();
