@@ -1,26 +1,55 @@
 # Melatonin++
 
-A modern, open-source, Windows alternative for redshift.
-Handle the color-temperature / blue-light filter.
-Built from scratch in C#.
+A modern, open-source, Windows alternative for redshift/f.lux.
+Built from scratch in C# so that I can handle the color-temperature / blue-light filter.
 
-It warms the screen at night (by lowering the perceived color temperature) and
-returns it to normal during the day, either on a sun-elevation schedule or on fixed local times. 
+
+It warms the screen at night (by lowering the perceived color temperature) and returns it to normal during the day, 
+either on a sun-elevation schedule or on fixed local times. 
 The filter is implemented with per-monitor Win32 gamma ramps, so it works for any application without hooks or overlays.
 
 - Platform: Windows 10/11, x64
 - License: Apache-2.0
 - Language: C# / .NET 8+
 
-> Status: pre-MVP
+> Status: 1st release (gets the job done accurately)
 
-## Planned features (MVP)
+## Download
 
-- Per-monitor color temperature adjustment via Win32 gamma ramps
+**[Download the latest release](REPLACE-WITH-RELEASE-URL)** — the zip has both executables (`MelatoninPP.Cli.exe` and `MelatoninPP.Tray.exe`) side by side. 
+It needs the [.NET 8 Runtime](https://dotnet.microsoft.com/download/dotnet/8.0) installed.
+
+## Why this was built
+
+After Caffeine++ I wanted the next one in the series. Something small and useful that Windows still does not do properly
+so I went for this real blue-light filter.
+Redshift is the tool for this on Linux, and on Windows the choices are closed-source f.lux, the basic Night Light and a few open-source projects. 
+I wanted one from a .NET developer's perspective: two small executables over one core library, a plain JSON config that reloads as you edit it, and a CLI you can script.
+I missed the good old open-source one that just works, so Melatonin++ is my take on it... same shape as Caffeine++, written from scratch.
+
+## How this was built
+
+All the important parts of this project [algorithms aside] are mine: 
+the requirements, the design analysis, the implementation plan, the architecture 
+(one core library behind both a CLI and a tray app, Win32 gamma ramps, a hot-reloaded JSON config), plus a large part of the code. 
+The AI helped with the implementation of the algorithms [the color-temperature conversion and the NOAA solar position equations] 
+and with a part of the code around them. 
+
+Not because I could not do it myself. Writing all of this alone just takes longer, and in 2026 that is the whole difference:
+>the same dev, the same decisions but a fraction of the time.
+
+But there is a catch here. Does this still feel like my project?
+Well, yes because I got involved in every part of the code, even the parts I did not write. 
+I made the decisions, provided the steps and guided the tool so the result is the one I had in mind.
+
+I still miss debuging though.
+
+## Features
+
 - Smooth transitions over configurable periods
-- Sun-elevation-based scheduling (manual lat/long) with fixed-schedule fallback
-- Hot-reloadable config file
-- CLI and tray-icon sharing one core
+- Scheduling based on sun elevation (manual lat/long) with fixed-schedule fallback
+- Hot reloadable config file
+- CLI and tray icon sharing one core library
 - Reliable ramp restore on exit/crash
 
 ## Building
@@ -34,7 +63,7 @@ dotnet run --project src\MelatoninPP.Cli
 dotnet run --project src\MelatoninPP.Tray
 ```
 
-To produce a ready-to-run folder (both executables side by side in `out\`):
+To produce a **ready to run** folder (both executables side by side in `out\`):
 
 ```
 powershell -ExecutionPolicy Bypass -File publish.ps1
@@ -42,8 +71,7 @@ powershell -ExecutionPolicy Bypass -File publish.ps1
 
 ## Running
 
-There are two executables that share one core library
-(`MelatoninPP.Core.dll`):
+There are two executables that share one core library (`MelatoninPP.Core.dll`):
 
 - `MelatoninPP.Cli.exe` — one-shot commands and a console scheduler.
 - `MelatoninPP.Tray.exe` — the notification-area app for everyday use.
@@ -53,8 +81,7 @@ If one is already running and you start the other, the second exits with a messa
 
 ### The CLI
 
-The CLI is for scripting and for quick checks. 
-Actions:
+The CLI is for scripting and for quick checks. Actions:
 
 | Command | What it does |
 |---|---|
@@ -68,8 +95,7 @@ Actions:
 | `melpp init` | write a default `config.json` next to the exe |
 | `melpp --help` | show usage |
 
-`melpp` is shorthand for the `MelatoninPP.Cli.exe` executable.
-Run it from the folder it lives in, or add that folder to `PATH`.
+>`melpp` is shorthand for the `MelatoninPP.Cli.exe` executable. Run it from the folder it lives in, or add that folder to `PATH`.
 
 Examples:
 
@@ -80,43 +106,34 @@ melpp reset             # back to normal
 melpp status            # is it day or night, and at what temperature?
 ```
 
-If a gamma call fails the CLI exits with code 2 and prints a hint.
-The usual cause is HDR being enabled on the display.
+If a gamma call fails the CLI exits with code 2 and prints a hint. The usual cause is HDR being enabled on the display.
 
 ### The tray app
 
-Start `MelatoninPP.Tray.exe` and it adds an icon to the notification area.
-Then starts following the schedule on its own.
+Start `MelatoninPP.Tray.exe` and it adds an icon to the notification area, then starts following the schedule on its own.
 
-- **Left-click** the icon: toggle pause / resume.
+- **Left-click** the icon: toggle pause / resume
 - **Right-click** the icon: open the menu:
-  - a status line with the current target temperature,
-  - **Pause** / **Resume**,
-  - **Disable for** a while: 15 minutes, 30 minutes, 1 hour, 2 hours, 4 hours
-    (the filter resumes by itself when the time is up),
-  - **Quit** — stops the scheduler and restores the screen.
+  - a status line with the current target temperature
+  - **Pause** / **Resume**
+  - **Disable for**: 15 minutes, 30 minutes, 1 hour, 2 hours, 4 hours
+  - **Quit**: stops the scheduler and restores the screen
 
-The tooltip shows the current temperature, phase and (in solar mode) the sun
-elevation. The icon changes while the filter is paused.
+The tooltip shows the current temperature, phase and (in solar mode) the sun elevation. The icon changes while the filter is paused.
 
-### Both together
+### How to use
 
-Day to day you only run the tray app.
-`melpp run` is the console equivalent (useful for debugging or in a terminal-only session)
-Tt holds the same mutex, so starting one while the other is running is refused.
+Day to day you only run the tray app. `melpp run` is the console equivalent (useful for debugging or in a terminal-only session). 
+It holds the same mutex, so starting one while the other is running is refused.
 
 ## Configuration
 
-The config is a single JSON file named `config.json`, 
-located **next to the executable** (`MelatoninPP.Cli.exe` / `MelatoninPP.Tray.exe`). 
+The config is a single JSON file named `config.json`, located **next to the executable** (`MelatoninPP.Cli.exe` / `MelatoninPP.Tray.exe`). 
 If the file does not exist the app runs with the built-in defaults below. 
-`melpp init` writes a default file for you.
-`melpp --config <path> <action>` points a CLI invocation at another file.
+`melpp init` writes a default file for you and `melpp --config <path> <action>` points a CLI invocation at another file.
 
-The file is **hot-reloaded**: edit it while the tray app or `melpp run` is running 
-and the change takes effect immediately. 
-Unknown fields are ignored.Out-of-range values are clamped to their allowed limits 
-and a `warning:` is printed by `melpp config`.
+The file is **hot-reloaded**: edit it while the tray app or `melpp run` is running and the change takes effect immediately. 
+Unknown fields are ignored. Out of range values are clamped to their allowed limits and a `warning:` is printed by `melpp config`.
 
 ```json
 {
@@ -146,40 +163,39 @@ and a `warning:` is printed by `melpp config`.
 
 Notes on the options:
 
-- **Solar mode** computes the sun's elevation for your `latitude` / `longitude` and time of day. 
-  Sun elevation at or above +5° is full `dayTemperature` at or below −5° it is full `nightTemperature`.
-- If `scheduleMode` is `"Solar"` but the coordinates are left `null`, 
-  the app falls back to the fixed schedule (`dayStart` / `nightStart`) and warns.
-- In `"Fixed"` mode the day range is `dayStart` to `nightStart` local time.
-  A range that wraps midnight also works (e.g. `dayStart` 21:00, `nightStart` 07:30 for night-shift users).
+- **Solar mode** computes the sun's elevation for your `latitude` / `longitude` and time of day. Sun elevation at or above +5° is full `dayTemperature`, at or below −5° it is full `nightTemperature`.
+- If `scheduleMode` is `"Solar"` but the coordinates are left `null`, the app falls back to the fixed schedule (`dayStart` / `nightStart`) and warns.
+- In `"Fixed"` mode the day range is `dayStart` to `nightStart` local time. A range that wraps midnight also works (e.g. `dayStart` 21:00, `nightStart` 07:30 for night-shift users).
 - `nightTemperature` above `dayTemperature` is unusual but allowed (a warning is printed).
 
-**Tip while testing:** the default `transitionMinutes` of 20 means a change starts almost invisibly.
-Set it to `0` (or `1`) in the config file and restart, or use `melpp set <kelvin>` for an immediate, config-free check.
+**Tip while testing:** the default `transitionMinutes` of 20 means a change starts almost invisibly. 
+Set it to `0` (or `1`) in the config file and restart, or use `melpp set <kelvin>` for an immediate, config check.
 
 ## Recovering the screen
 
-The original gamma ramps are captured on first apply and saved to
-`%LOCALAPPDATA%\melatoninpp\gamma-state.json`, so the screen can be restored
-even after a crash or a hard kill:
+The original gamma ramps are captured on first apply and saved to `%LOCALAPPDATA%\melatoninpp\gamma-state.json`, 
+so the screen can be restored even after a crash or a hard kill:
 
 ```
 melpp reset
 ```
 
+## Known limitations of this Version
+
+- **HDR displays**: gamma ramps do not apply while HDR is enabled on a screen. A gamma call then fails and the CLI exits with code 2 and a hint to turn HDR off for that display or skip it.
+- **No installer**: the release is a zip with the executables. It needs the [.NET 8 Runtime](https://dotnet.microsoft.com/download/dotnet/8.0), and `config.json` lives next to the exe, so keep the folder somewhere you can write to.
+- **No auto-start with Windows option**: put a shortcut to `MelatoninPP.Tray.exe` in your Startup folder if you want it at login.
+- **No per-app or fullscreen pause**: the filter stays on until you *pause* from the tray or pick *Disable for*.
+
 ## Algorithms and public-domain sources
 
-Melatonin++ is a clean-room implementation - no source code was copied from
-redshift or any other project. The mathematical building blocks come from
-public-domain sources, restated here for reference (the equations are not
-copyrightable; the code that implements them is our own).
+Melatonin++ is a clean-room implementation. No source code was copied from redshift or any other project. 
+The mathematical equations come from public-domain sources, restated here for reference but the code that implements them is new.
 
 ### Color temperature to RGB (Planckian-locus approximation)
 
-A Kelvin temperature is turned into normalized RGB channel multipliers using
-the widely published approximation popularized by **Tanner Helland**
-(originally for blackbody color temperatures, 1000-40000 K - public domain),
-which follows the Planckian locus:
+A Kelvin temperature is turned into normalized RGB channel multipliers using the widely published approximation, 
+popularized by **Tanner Helland** (originally for blackbody color temperatures, 1000-40000K), which follows the Planckian locus:
 
     t = kelvin / 100
 
@@ -193,18 +209,13 @@ which follows the Planckian locus:
         0                                             (t <= 19)
         138.5177312231 * ln(t - 10) - 305.0447927307  (otherwise)
 
-(R, G, B are clamped to 0β€“255 and divided by the maximum, so the strongest
-channel is 1.0.) The filter's multipliers are then taken **relative to a
-reference temperature** (`referenceTemperature`, default 6500 K) - channel-wise
-division so the reference is exactly identity, re-normalized so the strongest
-channel stays 1.0 (the warm channel never dims; only the cooler channels
-attenuate).
+(R, G, B are clamped to 0–255 and divided by the maximum, so the strongest channel is 1.0.) 
+The filter's multipliers are then taken **relative to a reference temperature** (`referenceTemperature`, default 6500 K).
 
 ### Solar position (NOAA)
 
-Sun elevation is computed from the **NOAA Solar Calculator** equations
-(public-domain astronomy; published by the NOAA Global Monitoring Division),
-for a UTC instant and a geographic location. Key steps:
+Sun elevation is computed from the **NOAA Solar Calculator** equations (public-domain astronomy, published by the NOAA Global Monitoring Division).
+This is used for a UTC instant and a geographic location. Key steps:
 
     Julian centuries since J2000:   t = (JD - 2451545.0) / 36525.0
 
@@ -233,23 +244,16 @@ for a UTC instant and a geographic location. Key steps:
     Zenith:           cos Z = sin(lat)*sin(d) + cos(lat)*cos(d)*cos(H)
     Elevation:        elev = 90 - Z
 
-The elevation drives the schedule with two thresholds: at or above **+5 deg** the
-filter uses the full day temperature, at or below **-5 deg** the full night
-temperature, and in between it blends linearly.
+The elevation drives the schedule with two thresholds: 
+- at or above **+5 deg** the filter uses the full day temperature
+- at or below **-5 deg** the full night temperature
+- in between it blends linearly
 
 ### Other public-domain material
 
-- **Smoothstep easing** (`t^2 * (3 - 2t)`) for transition ramps - textbook
-  interpolation, public domain.
-- **Gamma ramp structure** (3 x 256 entries of 16-bit words, applied through
-  the Win32 `GetDeviceGammaRamp` / `SetDeviceGammaRamp` APIs) - documented
-  Windows platform behaviour, not third-party code.
-- **Redshift's elevation-band convention** (the +/-5 deg day/night thresholds) is
-  documented behaviour of `jonls/redshift` and is re-implemented here from its
-  description, not its source.
-
-
-
+- **Smoothstep easing** (`t^2 * (3 - 2t)`) for transition ramps [textbook interpolation]
+- **Gamma ramp structure** (3 x 256 entries of 16-bit words, applied through the Win32 `GetDeviceGammaRamp` / `SetDeviceGammaRamp` APIs) [documented Windows platform behaviour]
+- **Redshift's elevation band convention** (the +/-5 deg day/night thresholds) is documented behaviour of `jonls/redshift` and is re-implemented here from its description, not its source.
 
 ## References
 
@@ -268,8 +272,3 @@ temperature, and in between it blends linearly.
   https://en.wikipedia.org/wiki/Smoothstep
 - Apache License 2.0:
   https://www.apache.org/licenses/LICENSE-2.0
-
-
-## Author
-
-Harris Arvanitis
