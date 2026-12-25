@@ -235,6 +235,24 @@ internal static class Program
                 UpdateTip();
                 return IntPtr.Zero;
 
+            case Native.WM_DISPLAYCHANGE:
+                // Monitors attached/detached or resolution changed: handles and
+                // the DC set may be stale, and the new display has no ramp from us.
+                RefreshDisplayState();
+                return IntPtr.Zero;
+
+            case Native.WM_POWERBROADCAST:
+            {
+                uint pw = (uint)wParam.ToInt64();
+                // Resume after sleep: the gamma LUT is reset across sleep, so re-sync and re-apply.
+                // Suspend is a no-op here; the resume message carries the refresh.
+                if (pw is Native.PBT_APMRESUMEAUTOMATIC or Native.PBT_APMRESUMESUSPEND)
+                {
+                    RefreshDisplayState();
+                }
+                return IntPtr.Zero;
+            }
+
             case Native.WM_DESTROY:
                 Native.PostQuitMessage(0);
                 return IntPtr.Zero;
@@ -245,6 +263,12 @@ internal static class Program
         }
 
         return Native.DefWindowProcW(hWnd, msg, wParam, lParam);
+    }
+
+    private static void RefreshDisplayState()
+    {
+        try { _controller?.RefreshDisplays(); } catch { }
+        try { _service?.Refresh(); } catch { }
     }
 
     private static void TogglePause()

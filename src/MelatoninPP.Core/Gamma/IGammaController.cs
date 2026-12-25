@@ -17,4 +17,6 @@ public interface IGammaController : IDisposable
     void Reset(IntPtr? monitor = null);
 
     void RefreshDisplays();
+
+    void InvalidateApplied();
 }

@@ -118,6 +118,19 @@ public sealed class GammaController : IGammaController
         return NativeMethods.TryGetGamma(d.Hdc);
     }
 
+    /// <summary>Forgets what we last applied so the next transition starts from the
+    /// ramp actually on the display (via GetCurrentRamp -> TryGetGamma) instead of a
+    /// cached stale value. Call after the hardware may have been reset out from under
+    /// us: system resume, display topology change, a driver resetting the LUT.</summary>
+    public void InvalidateApplied()
+    {
+        ObjectDisposedException.ThrowIf(_disposed, this);
+        foreach (var d in _displays)
+        {
+            d.Applied = null;
+        }
+    }
+
     /// <summary>Puts the original ramps back. Tries our snapshot first, then the state file, then a plain linear ramp.
     /// Safe to call twice, and safe to call even if we never applied anything this session.</summary>
     public void Reset(IntPtr? monitor = null)

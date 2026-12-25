@@ -125,6 +125,33 @@ public sealed class ScheduleService : IDisposable
         PauseStateChanged?.Invoke();
     }
 
+    /// <summary>
+    /// Forces an immediate re-evaluation after the display state may have been
+    /// reset out from under us (system resume, display topology change).
+    /// Discards the cached per-display ramp so the next transition starts from
+    /// what the hardware actually reports, and clears the target-changed gate
+    /// so the target is re-applied even when the schedule has not moved.
+    /// </summary>
+    public void Refresh()
+    {
+        ObjectDisposedException.ThrowIf(_disposed, this);
+        if (_paused) return;
+
+        _controller.InvalidateApplied();
+        _lastApplied = null;
+
+        if (_cts is { IsCancellationRequested: false })
+        {
+            var token = _cts.Token;
+            _ = Task.Run(async () =>
+            {
+                try { await TickAsync(token).ConfigureAwait(false); }
+                catch (OperationCanceledException) { }
+                catch { /* next tick retries */ }
+            });
+        }
+    }
+
     /// <summary>Resumes after a pause/suspend; the next tick re-applies the target.</summary>
     public void Resume()
     {
