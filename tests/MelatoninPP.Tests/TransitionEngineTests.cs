@@ -55,6 +55,19 @@ public sealed class FakeGammaController : IGammaController
 
     public void RefreshDisplays() { }
 
+    public int InvalidateAppliedCount { get; private set; }
+
+    public void InvalidateApplied()
+    {
+        InvalidateAppliedCount++;
+        // Mimic the real controller: drop the cached "last applied" ramp and let
+        // the next GetCurrentRamp fall back to what the hardware reports.
+        foreach (var d in DisplaysImpl)
+        {
+            d.Current = GammaRamp.Linear();
+        }
+    }
+
     public void Dispose() { }
 }
 

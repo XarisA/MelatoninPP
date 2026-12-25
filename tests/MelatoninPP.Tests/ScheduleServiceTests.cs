@@ -78,6 +78,48 @@ public class ScheduleServiceTests : IDisposable
         Assert.Null(service.ResumeAt);
     }
 
+    [Fact]
+    public async Task Refresh_InvalidatesCachedRamps_AndReappliesCurrentTarget()
+    {
+        using var config = Config();
+        var fake = new FakeGammaController();
+        using var service = new ScheduleService(config, fake, TimeSpan.FromHours(1));
+
+        service.Start();
+        await Task.Delay(200);
+
+        var setsBefore = fake.DisplaysImpl[0].RampSetCount;
+        Assert.True(setsBefore >= 1);
+
+        // Simulate the display coming back from sleep: the OS has reset the LUT
+        // behind our back. Refresh must drop the cached ramp and re-apply.
+        service.Refresh();
+        await Task.Delay(200);
+
+        Assert.Equal(1, fake.InvalidateAppliedCount);
+        Assert.True(fake.DisplaysImpl[0].RampSetCount > setsBefore,
+            "Refresh should re-apply the target even though it did not change");
+    }
+
+    [Fact]
+    public async Task Refresh_WhilePaused_DoesNothing()
+    {
+        using var config = Config();
+        var fake = new FakeGammaController();
+        using var service = new ScheduleService(config, fake, TimeSpan.FromMilliseconds(20));
+
+        service.Start();
+        await Task.Delay(150);
+        service.Pause();
+        Assert.True(service.IsPaused);
+
+        service.Refresh();
+        await Task.Delay(100);
+
+        Assert.Equal(0, fake.InvalidateAppliedCount);
+        Assert.True(service.IsPaused);
+    }
+
     public void Dispose()
     {
         try { Directory.Delete(_dir, recursive: true); } catch { }
