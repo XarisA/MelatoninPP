@@ -15,7 +15,7 @@ The filter is implemented with per-monitor Win32 gamma ramps, so it works for an
 
 ## Download
 
-**[Download the latest release](https://github.com/XarisA/MelatoninPP/releases/tag/v1.0.1)**. The zip has both executables (`MelatoninPP.Cli.exe` and `MelatoninPP.Tray.exe`) side by side.
+**[Download the latest release](https://github.com/XarisA/MelatoninPP/releases/latest)**. The zip has both executables (`MelatoninPP.Cli.exe` and `MelatoninPP.Tray.exe`) side by side.
 
 It needs the [.NET 8 Runtime](https://dotnet.microsoft.com/download/dotnet/8.0) installed.
 
