@@ -1,8 +1,7 @@
-# Melatonin++
+# Melatonin++ <img width="48" height="48" alt="" src="https://github.com/user-attachments/assets/ce7484cc-c733-4ef3-b863-46928d8e52a9" />
 
 A modern, open-source, Windows alternative for redshift/f.lux.
 Built from scratch in C# so that I can handle the color-temperature / blue-light filter.
-
 
 It warms the screen at night (by lowering the perceived color temperature) and returns it to normal during the day, 
 either on a sun-elevation schedule or on fixed local times. 
@@ -16,8 +15,16 @@ The filter is implemented with per-monitor Win32 gamma ramps, so it works for an
 
 ## Download
 
-**[Download the latest release](REPLACE-WITH-RELEASE-URL)** — the zip has both executables (`MelatoninPP.Cli.exe` and `MelatoninPP.Tray.exe`) side by side. 
+**[Download the latest release](https://github.com/XarisA/MelatoninPP/releases/tag/v1.0.1)**. The zip has both executables (`MelatoninPP.Cli.exe` and `MelatoninPP.Tray.exe`) side by side.
+
 It needs the [.NET 8 Runtime](https://dotnet.microsoft.com/download/dotnet/8.0) installed.
+
+## Screenshots
+
+| Tray app | CLI |
+|---|---|
+| <img width="210" height="105" alt="Melatonin_tray" src="https://github.com/user-attachments/assets/92c0b27a-2b17-42f1-8527-d4e1e641d65c" /> | <img width="528" height="214" alt="Melatonin_cli" src="https://github.com/user-attachments/assets/9b98c87f-000a-42d1-8f67-3971de924b36" /> |
+
 
 ## Why this was built
 
